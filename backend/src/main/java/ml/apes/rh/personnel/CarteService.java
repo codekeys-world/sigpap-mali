@@ -1,6 +1,7 @@
 package ml.apes.rh.personnel;
 
 import com.google.zxing.BarcodeFormat;
+import com.google.zxing.EncodeHintType;
 import com.google.zxing.WriterException;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
@@ -12,8 +13,10 @@ import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Map;
 import javax.imageio.ImageIO;
 import ml.apes.rh.domain.Personnel;
 import ml.apes.rh.exception.BusinessException;
@@ -182,13 +185,7 @@ public class CarteService {
                 texteBoite(cb, limiter(grade, 35), x, 28, 135, 9, value);
             } else {
                 texte(cb, "CORPS", x, 37, label);
-                String corps =
-                    p.getCorpsActuel() != null
-                        ? p.getCorpsActuel().getNom()
-                        : p.getGradeActuel() != null && p.getGradeActuel().getCorps() != null
-                          ? p.getGradeActuel().getCorps().getNom()
-                          : "Non renseigné";
-                texteBoite(cb, limiter(corps, 35), x, 28, 135, 9, value);
+                texteBoite(cb, limiter(nomCorps(p), 35), x, 28, 135, 9, value);
             }
             texte(cb, "FONCTION", x, 19, label);
             texteBoite(cb, limiter(p.getFonction(), 20), x, 10, 55, 9, value);
@@ -227,7 +224,7 @@ public class CarteService {
                 FontFactory.getFont(FontFactory.HELVETICA_BOLD, 8, Font.NORMAL, Color.WHITE)
             );
             ajouterLogo(cb, w - 37, h - 40, 25, 25);
-            Image qr = Image.getInstance(genererQr(p.getNumeroCarte()));
+            Image qr = Image.getInstance(genererQr(p));
             qr.scaleAbsolute(54, 54);
             qr.setAbsolutePosition(6, 49);
             cb.addImage(qr);
@@ -288,9 +285,35 @@ public class CarteService {
         }
     }
 
-    public byte[] genererQr(String contenu) {
+    private static String nomCorps(Personnel p) {
+        var corps = p.getCorpsActuel();
+        if (corps == null && p.getGradeActuel() != null) corps = p.getGradeActuel().getCorps();
+        return corps == null ? "Non renseigné" : corps.getNom();
+    }
+
+    public byte[] genererQr(Personnel p) {
+        String classification = p.isSurveillant()
+            ? "Grade : " + safe(p.getGradeActuel() == null ? null : p.getGradeActuel().getNom())
+            : "Corps : " + safe(nomCorps(p));
+        String contenu = String.join(
+            "\n",
+            "Carte de service",
+            "Nom : " + safe(p.getNom()),
+            "Prénom : " + safe(p.getPrenom()),
+            "Matricule : " + safe(p.getMatricule()),
+            "N° de carte : " + safe(p.getNumeroCarte()),
+            classification,
+            "Fonction : " + safe(p.getFonction()),
+            "Service : " + safe(p.getServiceCourant() == null ? null : p.getServiceCourant().getNom())
+        );
         try {
-            BitMatrix matrix = new QRCodeWriter().encode(contenu, BarcodeFormat.QR_CODE, 240, 240);
+            BitMatrix matrix = new QRCodeWriter().encode(
+                contenu,
+                BarcodeFormat.QR_CODE,
+                480,
+                480,
+                Map.of(EncodeHintType.CHARACTER_SET, StandardCharsets.UTF_8.name())
+            );
             BufferedImage image = new BufferedImage(
                 matrix.getWidth(),
                 matrix.getHeight(),

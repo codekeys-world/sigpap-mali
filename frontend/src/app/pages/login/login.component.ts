@@ -68,7 +68,10 @@ export class LoginComponent {
     this.auth.login(this.matricule.trim(), this.motDePasse, this.seSouvenirDeMoi).subscribe({
       next: (s) =>
         this.router.navigate([s.motDePasseTemporaire ? '/app/profil' : '/app/dashboard']),
-      error: () => (this.loading = false),
+      error: () => {
+        this.loading = false;
+        this.motDePasse = '';
+      },
     });
   }
 

@@ -35,5 +35,7 @@ build/
 
 ### VS Code ###
 .vscode/
-docs/
+docs/*
+!docs/Cahier-des-charges-SIGPAP-MALI.docx
+!docs/Cahier-des-charges-SIGPAP-MALI-v1.1.docx
 node_modules/

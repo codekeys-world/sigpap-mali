@@ -70,7 +70,7 @@ services:
   sigpap-frontend:
     build:
       context: .
-      dockerfile: docker/frontend/Dockerfile
+      dockerfile: /docker/frontend/Dockerfile
     image: codekeys/sigpap-frontend:${APPLICATION_VERSION}
     container_name: sigpap-frontend-${APPLICATION_VERSION}
     restart: unless-stopped

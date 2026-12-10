@@ -17,18 +17,13 @@ services:
     healthcheck:
       test:
         [
-          'CMD',
-          'mysqladmin',
-          'ping',
-          '-h',
-          'localhost',
-          '-uroot',
-          '-p${MYSQL_ROOT_PASSWORD}',
+          "CMD-SHELL",
+          "mysqladmin ping -h 127.0.0.1 -uroot -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"
         ]
       interval: 10s
       timeout: 5s
-      retries: 10
-      start_period: 20s
+      retries: 15
+      start_period: 90s
     networks:
       - sigpap-network
 
@@ -42,8 +37,7 @@ services:
     container_name: sigpap-backend-${APPLICATION_VERSION}
     restart: unless-stopped
     depends_on:
-      mysql:
-        condition: service_healthy
+      - mysql
     environment:
       DB_HOST: ${DB_HOST}
       DB_PORT: ${DB_PORT}
@@ -76,7 +70,7 @@ services:
   sigpap-frontend:
     build:
       context: .
-      dockerfile: docker/frontend/Dockerfile
+      dockerfile: /docker/frontend/Dockerfile
     image: codekeys/sigpap-frontend:${APPLICATION_VERSION}
     container_name: sigpap-frontend-${APPLICATION_VERSION}
     restart: unless-stopped
@@ -93,6 +87,7 @@ services:
     restart: unless-stopped
     depends_on:
       - mysql
+      - sigpap-backend
     ports:
       - '8081:8080'
     networks:

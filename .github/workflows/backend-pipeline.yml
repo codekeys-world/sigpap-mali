@@ -1,12 +1,9 @@
-name: Pipeline de déploiement du backend du projet SIGPAP-MALI
+name: Pipeline de déploiement du backend du projet du SIGPAP-MALI
 on:
   push:
-    branches:
-      - develop
-      - ci
-      - main
+    branches: [develop, ci, main]
     paths:
-      - ../../backend
+      - ../../backend/**
       - documentation/**
       - ../../docker/backend
       - ../../docker-compose.yml
@@ -14,7 +11,7 @@ on:
 jobs:
   compilation:
     runs-on: ubuntu-latest
-    name: Compilation du projet
+    name: Compilation du projet backend du SIGPAP-MALI
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -35,7 +32,7 @@ jobs:
           ./mvnw clean compile
 
   test-unitaire:
-    name: Test unitaire du projet backend
+    name: Test unitaire du projet backend du SIGPAP-MALI
     runs-on: ubuntu-latest
     env:
       ACTIVE_PROFILE: test
@@ -73,7 +70,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Exécution des tests unitaires
+      - name: Exécution des tests unitaires du projet
         working-directory: backend
         run: |
           chmod +x ./mvnw
@@ -88,7 +85,7 @@ jobs:
 
   build-project:
     runs-on: ubuntu-latest
-    name: Build du projet backend
+    name: Build du projet backend du SIGPAP-MALI
     needs:
       - compilation
       - test-unitaire
@@ -112,7 +109,7 @@ jobs:
 
   build-image:
     runs-on: ubuntu-latest
-    name: Build et push de l'image docker du backend
+    name: Build et push de l'image docker du backend du projet du SIGPAP-MALI
     needs:
       - build-project
     steps:
@@ -154,3 +151,60 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: ${{ secrets.DOCKERHUB_USERNAME }}/sigpap-backend:${{ env.VERSION }},${{ secrets.DOCKERHUB_USERNAME }}/sigpap-backend:latest
+
+  deploiement:
+    name: Déploiement du backend du projet du SIGPAP-MALI
+    needs:
+      - build-image
+    runs-on: self-hosted
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: '0'
+          clean: true
+
+      - name: Configuration SSH
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+
+          printf '%s\n' "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519_sigpap
+          chmod 600 ~/.ssh/id_ed25519_sigpap
+
+          ssh-keyscan -H "${{ secrets.VPS_IP }}" >> ~/.ssh/known_hosts
+
+      - name: Test connexion SSH
+        run: |
+          ssh -i ~/.ssh/id_ed25519_sigpap \
+            -o IdentitiesOnly=yes \
+            -o ConnectTimeout=20 \
+            ${{ secrets.VPS_USERNAME }}@${{ secrets.VPS_IP }} \
+            "echo 'Connexion SSH réussie'"
+
+      - name: Copie du fichier docker-compose et déploiement
+        run: |
+          SSH="ssh -i ~/.ssh/id_ed25519_sigpap -o IdentitiesOnly=yes"
+          SCP="scp -i ~/.ssh/id_ed25519_sigpap -o IdentitiesOnly=yes"
+
+          $SSH ${{ secrets.VPS_USERNAME }}@${{ secrets.VPS_IP }} \
+            "mkdir -p ~/sigpap-mali"
+
+          $SCP docker-compose.yml \
+            ${{ secrets.VPS_USERNAME }}@${{ secrets.VPS_IP }}:~/sigpap-mali/docker-compose.yml
+
+          $SSH ${{ secrets.VPS_USERNAME }}@${{ secrets.VPS_IP }} << EOF
+            set -e
+
+            echo "${{ secrets.DOCKERHUB_TOKEN }}" | \
+              docker login -u "${{ secrets.DOCKERHUB_USERNAME }}" --password-stdin
+
+            cd ~/sigpap-mali
+
+            docker compose -f docker-compose.yml pull -q
+            docker compose -f docker-compose.yml up -d --force-recreate
+            docker logout
+          EOF
+
+
+

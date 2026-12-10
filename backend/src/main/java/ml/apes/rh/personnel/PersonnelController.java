@@ -139,7 +139,7 @@ public class PersonnelController {
         return ResponseEntity.ok()
             .cacheControl(CacheControl.noStore())
             .contentType(MediaType.IMAGE_PNG)
-            .body(carteService.genererQr(p.getNumeroCarte()));
+            .body(carteService.genererQr(p));
     }
 
     @GetMapping("/signature-directeur")
